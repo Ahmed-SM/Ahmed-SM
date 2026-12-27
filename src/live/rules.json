@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "call": { "tool": "ledger.append", "tier": 4 },
+  "title": "approve: ledger.append",
+  "cap": 40,
+  "shown": 5,
+  "blocked": []
+}

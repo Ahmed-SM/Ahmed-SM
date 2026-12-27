@@ -1,0 +1,89 @@
+# The two parts of the profile that change after it is built: tonight's moon on the first plate, and the ledger of
+# approvals under the closing sheet. Both are pictures kept on the `live` branch, where the README looks for them.
+#
+# It runs when an issue is opened whose title begins "approve:", each day at dusk in Abu Dhabi, and by hand. Every
+# run does the same thing: decides whatever approvals are open, draws the ledger and the moon, and keeps them. So a
+# run that is skipped or cancelled loses nothing: the next one does its work.
+#
+# What a visitor controls here is an issue. None of it reaches a shell: the steps below are given no event data,
+# and src/live/run.mjs asks GitHub for the open issues itself, reads only who opened each and whether its title is
+# exactly the held call, and never the body.
+name: live
+
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: '10 14 * * *'
+  workflow_dispatch:
+    inputs:
+      strike:
+        description: Number of a ledger line to strike, with every other line of the same person
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  draw:
+    # an issue that is not an approval is none of this workflow's business
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, 'approve:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # keep the pictures on the live branch
+      issues: write     # answer an approval and close it
+      actions: write    # keep the daily schedule switched on
+    steps:
+      - name: The code, from the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The pictures, from the live branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: live
+          path: live
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Strike a line, if one was asked for
+        if: github.event_name == 'workflow_dispatch' && inputs.strike != ''
+        env:
+          STRIKE: ${{ inputs.strike }}
+        run: node src/live/run.mjs strike live "$STRIKE"
+      - name: Decide the open approvals, then draw the ledger and tonight's moon
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node src/live/run.mjs sweep live "$RUNNER_TEMP/answers.json"
+      - name: Keep the pictures
+        working-directory: live
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo 'Nothing has changed.'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # The branch is one commit, replaced each time: it holds pictures, not history. A struck line is gone
+          # from it for good, and a year of nightly moons does not weigh on the repository.
+          git checkout -q --orphan next
+          git commit -q -m "The pictures that change: tonight's moon, and the ledger"
+          git push -q --force origin next:live
+      - name: Answer each approval, now that its line is kept
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node src/live/run.mjs answer "$RUNNER_TEMP/answers.json"
+      - name: Decide every line of the ledger again
+        run: node src/live/run.mjs replay live
+      - name: Keep the schedule switched on
+        # GitHub switches a schedule off after sixty days in which a public repository sees no activity
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/live.yml/enable"

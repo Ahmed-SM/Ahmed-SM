@@ -1,0 +1,38 @@
+# Before anything reaches the profile: the tests pass, the pictures in the repository are the ones the code draws,
+# and every line of the live ledger still decides to the verdict it kept.
+name: check
+
+on:
+  push:
+    branches: [main, desk]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: The live ledger, decided again
+        run: |
+          if git fetch -q --depth 1 origin live 2>/dev/null; then
+            mkdir -p "$RUNNER_TEMP/live" && git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/live"
+            node src/live/run.mjs replay "$RUNNER_TEMP/live"
+          else
+            echo 'There is no live branch yet.'
+          fi

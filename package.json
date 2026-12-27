@@ -1,0 +1,24 @@
+{
+  "name": "profile-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ahmed Elsaadawi's GitHub profile, drawn as a desk of paper. Every image is generated from one seeded script.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "shots": "node tools/shots.mjs",
+    "live": "node src/live/run.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@fontsource/aref-ruqaa": "6.0.0",
+    "@fontsource/cutive-mono": "6.0.0",
+    "@playwright/test": "1.63.0",
+    "fontkit": "3.1.1"
+  }
+}
