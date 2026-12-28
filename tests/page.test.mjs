@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { drawAll, readme } from '../src/build.mjs';
+import { HIDE } from '../src/readme.mjs';
 
 const root = new URL('..', import.meta.url), files = drawAll(), page = readme(files), names = Object.keys(files);
 const KB = 1024;
@@ -68,41 +69,74 @@ test('the README shows only pictures that exist, each with its words', () => {
     assert.ok(files[(local || live).at(-1)], `no such picture: ${src}`);
   }
   for (const name of names) assert.ok(srcs.some((s) => s.endsWith(`/${name}`)), `${name} is drawn and never shown`);
-  // every picture has its words. Of the two pictures that make one thing, the light one has them and the dark one
-  // is silent, so that a screen reader says them once
-  const words = new Map([...page.matchAll(/<img src="([^"]+)"[^>]* alt="([^"]*)">/g)].map((m) => [m[1].split('/').pop(), m[2]]));
-  assert.equal(words.size, [...page.matchAll(/<img /g)].length, 'an image is written some other way');
-  for (const [name, alt] of words) {
-    if (alt === '') assert.ok(name.endsWith('-narrow-dark.svg') && (words.get(name.replace('-dark.svg', '-light.svg')) || '').length > 3, `no words for ${name}`);
-    else assert.ok(alt.length > 3, `no words for ${name}`);
+  // every picture has its words. Of the three pictures that make one thing, the wide one has them and the other
+  // two are silent over an image that is nothing, so that a screen reader says them once
+  const imgs = [...page.matchAll(/<img src="([^"]+)"[^>]* alt="([^"]*)">/g)].map((m) => [m[1].split('/').pop(), m[2]]);
+  assert.equal(imgs.length, [...page.matchAll(/<img /g)].length, 'an image is written some other way');
+  for (const [i, [name, alt]] of imgs.entries()) {
+    if (name !== '00-none.svg') { assert.ok(alt.length > 3, `no words for ${name}`); continue; }
+    assert.equal(alt, '', 'an image that is nothing must say nothing');
+    const wide = imgs.slice(0, i).reverse().find(([n]) => n !== '00-none.svg');
+    assert.ok(wide && /-wide-light\.svg$/.test(wide[0]) && wide[1].length > 3, 'a silent picture with no worded one before it');
   }
   assert.ok(!/<(script|style|iframe|svg)\b/i.test(page), 'the README has something GitHub would strip');
 });
 
 // GitHub rewrites any source that names a colour scheme when a reader has fixed a theme, and drops the rest of its
-// query. So a source that goes by width never names a scheme, and each picture that goes by width opens with a
-// source of no size for the scheme it is not for (src/readme.mjs).
+// query. So a source never goes by scheme and by width at once: each picture that goes by width opens with a source
+// of no size for the widths it is not for, and then is a plain dark source over its light drawing (src/readme.mjs).
+const sourcesOf = (pic) => [...pic.matchAll(/<source(?: media="([^"]+)")? srcset="([^"]+)"( width="0" height="0")?>/g)].map((m) => ({ media: m[1], src: m[2], none: !!m[3] }));
 test('a picture drawn for a width keeps its width whatever theme a reader has fixed', () => {
   const pics = [...page.matchAll(/<picture>(.*?)<\/picture>/g)].map((m) => m[1]);
-  assert.ok(pics.length > 50);
-  let pairs = 0;
+  assert.ok(pics.length > 70);
+  const order = ['wide', 'mid', 'narrow'];
+  let sets = 0;
   for (const [i, pic] of pics.entries()) {
-    const sources = [...pic.matchAll(/<source media="([^"]+)" srcset="([^"]+)"( width="0" height="0")?>/g)];
+    const sources = sourcesOf(pic), img = pic.match(/<img src="([^"]+)" width="[^"]+"(?: height="[^"]+")?(?: align="[^"]+")? alt="([^"]*)">$/);
     assert.equal(sources.length, [...pic.matchAll(/<source /g)].length, 'a source is written some other way');
-    for (const [, media] of sources) assert.ok(!(media.includes('prefers-color-scheme') && media.includes('width')), `a source goes by scheme and by width at once: ${media}`);
-    if (!sources.some(([, media]) => media.includes('width'))) { assert.equal(sources.length, 1); assert.equal(sources[0][1], '(prefers-color-scheme: dark)'); continue; }
-    const theme = pic.match(/<img src="[^"]+-narrow-(light|dark)\.svg"/)[1], other = theme === 'light' ? 'dark' : 'light';
-    assert.deepEqual(sources.map((s) => s[1]), [`(prefers-color-scheme: ${other})`, '(min-width: 1134px)', '(min-width: 820px) and (max-width: 1133px), (min-width: 562px) and (max-width: 767px)']);
-    assert.ok(sources[0][3] && sources[0][2] === 'assets/00-none.svg', 'the picture for the other scheme must be nothing, at no size');
-    assert.ok(sources[1][3] === undefined && sources[2][3] === undefined, 'a drawing must keep the size the page gives it');
-    assert.ok(sources[1][2].endsWith(`-wide-${theme}.svg`) && sources[2][2].endsWith(`-mid-${theme}.svg`));
-    // its other half is beside it: light first, then dark
-    const twin = pics[theme === 'light' ? i + 1 : i - 1];
-    assert.ok(twin && twin.includes(pic.match(/<img src="([^"]+)-narrow-/)[1].replace(/^.*\//, '') + `-narrow-${other}.svg`), 'a picture without its other half');
-    pairs += 1;
+    assert.ok(img, 'a picture must end with its image');
+    for (const { media } of sources) assert.ok(!(media && media.includes('prefers-color-scheme') && media.includes('width')), `a source goes by scheme and by width at once: ${media}`);
+    // a small picture, the same at every width: GitHub's own plain form
+    if (!sources.some((x) => x.media && x.media.includes('width'))) { assert.deepEqual(sources.map((x) => x.media), ['(prefers-color-scheme: dark)']); continue; }
+    const w = order.find((k) => sources[0].media === HIDE[k]);
+    assert.ok(w, `a picture that goes by width must open with the source that hides it: ${sources[0].media}`);
+    assert.ok(sources[0].none && sources[0].src === 'assets/00-none.svg', 'out of its width a picture must be nothing, at no size');
+    assert.ok(sources[1].media === '(prefers-color-scheme: dark)' && !sources[1].none && sources[1].src.endsWith(`-${w}-dark.svg`), 'then its dark drawing');
+    const id = sources[1].src.slice(0, -`-${w}-dark.svg`.length);
+    if (w === 'wide') {
+      assert.equal(sources.length, 2);
+      assert.equal(img[1], `${id}-wide-light.svg`, 'the wide picture’s image is its light drawing');
+      sets += 1;
+    } else {
+      assert.equal(sources.length, 3);
+      assert.ok(sources[2].media === undefined && !sources[2].none && sources[2].src === `${id}-${w}-light.svg`, 'then its light drawing, always');
+      assert.ok(img[1] === 'assets/00-none.svg' && img[2] === '', 'and an image that is nothing');
+      // it stands right after the picture for the width before it
+      assert.ok(sourcesOf(pics[i - 1])[1].src === `${id}-${order[order.indexOf(w) - 1]}-dark.svg`, `${id} ${w} is not beside its other widths`);
+    }
   }
-  assert.equal(pairs % 2, 0);
-  assert.ok(page.includes('</picture><picture>'), 'the two halves must stand in one line, with nothing between them');
+  assert.ok(sets > 15);
+  assert.equal(page.split('</picture><picture>').length - 1, sets * 2, 'the three widths of a thing must stand in one line, with nothing between them');
+});
+
+// The README column is not simply as wide as the window (src/readme.mjs). At every window width, whole or not, one
+// picture of the three is left standing, and it is the one drawn for that column.
+test('at any window width one of the three pictures shows, and it is the right one', () => {
+  const holds = (query, w) => query.split(',').some((q) => {
+    q = q.trim();
+    const not = q.startsWith('not all and '), parts = (not ? q.slice(12) : q).split(' and ').map((x) => x.trim());
+    const all = parts.every((x) => { const m = x.match(/^\((min|max)-width: ([\d.]+)px\)$/); assert.ok(m, `a query this test cannot read: ${x}`); return m[1] === 'min' ? w >= +m[2] : w <= +m[2]; });
+    return not ? !all : all;
+  });
+  const right = (w) => (w >= 1134 ? 'wide' : (w >= 562 && w < 768) || (w >= 820 && w < 1134) ? 'mid' : 'narrow');
+  const widths = [];
+  for (let w = 240; w <= 2600; w++) widths.push(w, w + 0.25, w + 0.5, w + 0.75, w + 0.97);
+  for (const w of widths) {
+    const standing = Object.keys(HIDE).filter((k) => !holds(HIDE[k], w));
+    assert.deepEqual(standing, [right(w)], `at ${w} wide`);
+  }
+  // the only places two could stand at once: the two hundredths before 768 and before 820
+  for (const w of [767.99, 819.99]) assert.ok(Object.keys(HIDE).filter((k) => !holds(HIDE[k], w)).length >= 1, `nothing shows at ${w}`);
 });
 
 test('every link on the page leads somewhere', () => {

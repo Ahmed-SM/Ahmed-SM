@@ -15,24 +15,39 @@ import { esc } from './lib/svg.mjs';
      mid     the column is between about 450 and 700      windows 562 to 767, and 820 to 1133
      narrow  anything less                                phones, and windows 768 to 819 */
 export const WIDTHS = [['wide', WIDE, true], ['mid', MID, false], ['narrow', NARROW, false]];
-export const MEDIA = { wide: '(min-width: 1134px)', mid: '(min-width: 820px) and (max-width: 1133px), (min-width: 562px) and (max-width: 767px)' };
-const DARK = '(prefers-color-scheme: dark)', LIGHT = '(prefers-color-scheme: light)';
+const DARK = '(prefers-color-scheme: dark)';
 
 /* A picture drawn for a width can not also name a scheme in the same query. GitHub lets a reader fix a theme, and
    then a script of its own (the themed-picture element, read in December 2026) rewrites every source that names a
    scheme: the chosen theme's sources are made to match always, the other's never, and whatever else the query said
-   is lost, the width with it. A source that names no scheme is left as it is written.
+   is lost, the width with it. A source that names no scheme is left as it is written. And the script only ever
+   switches sources off for good: one it has silenced stays silent, whatever theme is chosen later.
 
-   So each thing is two pictures side by side, one for each scheme. A picture's first source is for the scheme it
-   is not for: a file with nothing in it, shown at no size, so it takes no room in the line. Its other sources go
-   by width alone, and no script touches them. The reader's browser fetches the one drawing it shows. */
+   So each thing is three pictures side by side, one for each width, and each of them is the plainest picture
+   GitHub knows: a dark source, and the light drawing under it. Before those stands one more source, which names no
+   scheme, so no script touches it: it matches when the window is NOT of this picture's width, and it is a file with
+   nothing in it, shown at no size, so the picture takes no room in the line. At any width one picture of the three
+   is left standing, and the reader's browser fetches the one drawing it shows.
+
+   The widths are told apart with min-width alone wherever that can be done, so that a window a fraction of a pixel
+   wide of a boundary (a zoomed page) is on one side of it or the other; where an upper bound cannot be avoided it
+   stops two hundredths short of the next band.
+
+   Whatever GitHub's script has done or not done, one picture shows. If it has not kept up with a change of theme,
+   that picture is the other theme's drawing, and the drawing sets itself right (src/lib/schemes.mjs). */
+export const HIDE = {
+  wide: 'not all and (min-width: 1134px)',
+  mid: '(min-width: 1134px), not all and (min-width: 562px), (min-width: 768px) and (max-width: 819.98px)',
+  narrow: '(min-width: 820px), (min-width: 562px) and (max-width: 767.98px)',
+};
 export const NONE = { name: '00-none.svg', svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 846 1"/>' };
 export function pictures(src, alt, none) {
-  const one = (theme, other, words) => `<picture><source media="${other}" srcset="${none}" width="0" height="0">`
-    + `<source media="${MEDIA.wide}" srcset="${src(`wide-${theme}`)}"><source media="${MEDIA.mid}" srcset="${src(`mid-${theme}`)}">`
-    + `<img src="${src(`narrow-${theme}`)}" width="100%" alt="${esc(words)}"></picture>`;
-  // the words belong to the first picture, so they are said once whichever of the two is showing
-  return one('light', DARK, alt) + one('dark', LIGHT, '');
+  const gone = (w) => `<source media="${HIDE[w]}" srcset="${none}" width="0" height="0">`, dark = (w) => `<source media="${DARK}" srcset="${src(`${w}-dark`)}">`;
+  // The wide picture is the one whose <img> is a drawing, and it has the words: a reader that knows nothing of
+  // <picture> shows that one image, and a screen reader says the words once whichever of the three is showing.
+  // The other two keep their light drawing in a source that always matches, over an <img> that is nothing.
+  return `<picture>${gone('wide')}${dark('wide')}<img src="${src('wide-light')}" width="100%" alt="${esc(alt)}"></picture>`
+    + ['mid', 'narrow'].map((w) => `<picture>${gone(w)}${dark(w)}<source srcset="${src(`${w}-light`)}"><img src="${none}" width="100%" alt=""></picture>`).join('');
 }
 // every drawing of one thing: { '<id>-<width>-<theme>.svg': svg }
 export function drawn(id, render) {

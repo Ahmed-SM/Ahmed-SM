@@ -13,6 +13,7 @@ import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { RULES, read, write, sweep, strike, nightOf, answer } from './book.mjs';
 import { replay } from './decide.mjs';
 import { drawn } from '../readme.mjs';
+import { eitherWay } from '../lib/schemes.mjs';
 import * as profile from '../sections/profile.mjs';
 import * as ledgerPicture from '../sections/ledger.mjs';
 import { REPO } from '../lib/tokens.mjs';
@@ -31,9 +32,9 @@ async function github(method, path, body) {
 function draw(dir, date) {
   const night = date || nightOf(new Date().toISOString()), ledger = read(dir);
   mkdirSync(`${dir}/moon`, { recursive: true }); mkdirSync(`${dir}/ledger`, { recursive: true });
-  // of the first plate only the dark drawings change: by day it shows the sun
-  for (const [name, svg] of Object.entries(drawn('03-profile', (v) => profile.render(Object.assign({ date: night }, v))))) if (name.endsWith('-dark.svg')) writeFileSync(`${dir}/moon/${name}`, svg);
-  for (const [name, svg] of Object.entries(drawn('16-ledger', (v) => ledgerPicture.draw(v, ledger, RULES)))) writeFileSync(`${dir}/ledger/${name}`, svg);
+  // the first plate changes in both themes: by night it shows the moon, and by day its caption says what moon is coming
+  for (const [name, svg] of Object.entries(eitherWay(drawn('03-profile', (v) => profile.render(Object.assign({ date: night }, v)))))) writeFileSync(`${dir}/moon/${name}`, svg);
+  for (const [name, svg] of Object.entries(eitherWay(drawn('16-ledger', (v) => ledgerPicture.draw(v, ledger, RULES))))) writeFileSync(`${dir}/ledger/${name}`, svg);
   console.log(`drawn: the moon of ${night}; a ledger of ${ledger.length} line${ledger.length === 1 ? '' : 's'}`);
 }
 

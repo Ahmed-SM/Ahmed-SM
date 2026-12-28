@@ -21,6 +21,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit], ['fire
     const svg = readFileSync(new URL(`assets/${name}.svg`, root), 'utf8'), [, W, H] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).map(Number);
     const bg = (name.endsWith('-dark') ? THEMES.dark : THEMES.light).page;
     await page.setViewportSize({ width: Math.ceil(W), height: Math.min(Math.ceil(H), 16000) });
+    await page.emulateMedia({ colorScheme: name.endsWith('-dark') ? 'dark' : 'light' });   // or the drawing would take the other theme's inks
     await page.setContent(`<!doctype html><body style="margin:0;background:${bg}">${svg.replace('<svg ', `<svg width="${W}" height="${H}" style="display:block" `).replace('</style>', '*{animation:none!important}</style>')}`);
     shots[engine][name] = (await page.screenshot({ clip: { x: 0, y: 0, width: Math.ceil(W), height: Math.min(Math.ceil(H), 16000) } })).toString('base64');
   }

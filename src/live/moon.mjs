@@ -58,10 +58,11 @@ export function tonight(day, place = PLACE) {
 
 /* ---------- the moon, engraved ----------
    On a dark ground a line is light, so the lit part is what is ruled: closely, and thinner where the seas lie. The
-   rest is left to the ground, inside the ring the plate already draws. */
+   rest is left to the ground, inside the ring the plate already draws. By day the ring is the sun: the moon is in
+   the drawing all the same, not shown, so that the day's drawing can turn into the night's (src/lib/schemes.mjs). */
 const SEAS = [[-0.25, 0.5, 0.3, 0.26], [0.28, 0.42, 0.17, 0.17], [0.42, 0.12, 0.2, 0.19], [0.72, 0.28, 0.1, 0.12], [0.62, -0.12, 0.13, 0.16], [0.45, -0.3, 0.09, 0.09],
   [-0.6, 0.15, 0.2, 0.36], [-0.5, -0.42, 0.1, 0.1], [-0.16, -0.38, 0.2, 0.17], [0.05, 0.02, 0.12, 0.1]];   // x right, y up, as the north-up face is seen
-export function moonMarkup(cx, cy, R, m, ink) {
+export function moonMarkup(cx, cy, R, m, ink, shown = true) {
   const th = m.limb * rad, ux = -Math.sin(th), uy = -Math.cos(th), t = 2 * m.k - 1, cq = cos(m.q), sq = sin(m.q);
   const lit = (x, y) => { const a = x * ux + y * uy, b = -x * uy + y * ux, d = R * R - b * b; return d > 0 && a * a < d && a > -t * Math.sqrt(d); };
   const sea = (x, y) => { const X = (x * cq + y * sq) / R, Y = (x * sq - y * cq) / R; return SEAS.some(([sx, sy, rx, ry]) => ((X - sx) / rx) ** 2 + ((Y - sy) / ry) ** 2 < 1); };
@@ -77,5 +78,5 @@ export function moonMarkup(cx, cy, R, m, ink) {
     }
     end(R);
   }
-  return `<g stroke="${ink}" stroke-linecap="round"><path d="${d[0]}" stroke-width=".75" stroke-opacity=".92"/><path d="${d[1]}" stroke-width=".55" stroke-opacity=".42"/></g>`;
+  return `<g stroke="${ink}" stroke-linecap="round"${shown ? '' : ' display="none"'}><path d="${d[0]}" stroke-width=".75" stroke-opacity=".92"/><path d="${d[1]}" stroke-width=".55" stroke-opacity=".42"/></g>`;
 }

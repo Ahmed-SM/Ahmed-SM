@@ -33,7 +33,7 @@ const railBlock = {
 export const PAGE = [
   part('01-opening', opening, { anchors: ['top'], link: '#contact' }),
   railBlock,
-  part('03-profile', profile, { title: 'Profile', anchors: ['profile'], live: (v) => (v.endsWith('dark') ? 'moon' : null) }),
+  part('03-profile', profile, { title: 'Profile', anchors: ['profile'], live: () => 'moon' }),
   part('04-mandate', mandate, { title: 'Mandate', anchors: ['mandate'] }),
   slips,
   part('06-dct', xp.dct, { title: 'Professional experience', anchors: ['experience'] }),

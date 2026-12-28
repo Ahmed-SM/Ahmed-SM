@@ -19,7 +19,7 @@ const out = new URL('../shots/', import.meta.url); mkdirSync(out, { recursive: t
 const cell = `<div class="cell" style="width:${cw}px;height:${ch}px;overflow:hidden;flex:none;position:relative"><div style="position:absolute;left:${-cx}px;top:${-cy}px;width:${vw}px">${svg}</div></div>`;
 const html = `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:12px;display:flex;gap:12px;background:${dark ? THEMES.dark.page : THEMES.light.page};font-size:0;width:max-content">${times.map(() => cell).join('')}</body>`;
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: Math.ceil(times.length * (cw + 12) + 12), height: Math.ceil(ch + 24) }, deviceScaleFactor: +(flag('scale') || 1) });
+const page = await browser.newPage({ viewport: { width: Math.ceil(times.length * (cw + 12) + 12), height: Math.ceil(ch + 24) }, deviceScaleFactor: +(flag('scale') || 1), colorScheme: dark ? 'dark' : 'light' });   // the page is of the drawing's scheme, or the drawing would take the other theme's inks
 await page.setContent(html);
 await page.evaluate((times) => {
   const cells = [...document.querySelectorAll('.cell')];

@@ -33,7 +33,7 @@ export const SCR = {
 // where the page is drawn at its true size: the README column on a profile, on a tablet or a half window, and on a phone
 export const WIDE = 846, MID = 560, NARROW = 340;
 
-// the night the moon on the first plate is drawn for, where no date is given. The almanac draws it again each dusk
+// the night the moon on the first plate is drawn for, where no date is given. The live workflow draws it again each dusk
 // and keeps its drawing on the `live` branch; this one is what the page was built with by hand.
 export const NIGHT = '2026-12-28';
 export const REPO = 'Ahmed-SM/Ahmed-SM';

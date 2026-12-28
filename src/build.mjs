@@ -6,11 +6,12 @@
 //
 // The same source always gives the same bytes: every drawing is seeded, and nothing reads the clock. The one
 // thing that changes with the day, the moon on the first plate, is given its date (src/lib/tokens.mjs, NIGHT) and
-// is drawn again each dusk by the almanac workflow, which keeps its drawings on the `live` branch.
+// is drawn again each dusk by the live workflow, which keeps its drawings on the `live` branch.
 import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
 import { RAW } from './lib/tokens.mjs';
 import { PAGE } from './sections/index.mjs';
 import { NONE } from './readme.mjs';
+import { eitherWay } from './lib/schemes.mjs';
 
 const root = new URL('..', import.meta.url);
 const sizeOf = (svg) => { const m = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/); return [Math.round(+m[1]), Math.round(+m[2])]; };
@@ -19,7 +20,8 @@ export function drawAll(only = []) {
   const files = {};
   if (!only.length || only.some((p) => NONE.name.startsWith(p))) files[NONE.name] = NONE.svg;
   for (const b of PAGE) if (!only.length || only.some((p) => b.id.startsWith(p))) Object.assign(files, b.files());
-  return files;
+  // each drawing is given the other theme's inks too, so it is right on whichever page it finds itself (src/lib/schemes.mjs)
+  return eitherWay(files);
 }
 // where an image lives: beside the README, or, if it is redrawn by a workflow, on the `live` branch
 export function readme(files, { local = false } = {}) {
